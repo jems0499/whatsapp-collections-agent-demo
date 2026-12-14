@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Collections agent demo</title>
+<style>
+body{font:15px system-ui;margin:0 auto;max-width:900px;padding:16px;background:#f4f5f6;color:#111}
+.bar,.people{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+button,input{font:inherit;padding:8px 12px;border:1px solid #bbb;border-radius:8px;background:#fff}
+button{cursor:pointer}.people button.on{background:#075e54;color:#fff}
+#chat{background:#e5ddd5;border-radius:12px;padding:12px;height:380px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.m{max-width:75%;padding:8px 12px;border-radius:10px;background:#fff;align-self:flex-start}
+.m.in{background:#dcf8c6;align-self:flex-end}.m small{display:block;color:#666}
+#text{flex:1}
+</style>
+<h2>WhatsApp collections agent <small>(demo, fictional data)</small></h2>
+<div class="bar">Simulated hour <input id="hour" type="number" min="0" max="23" value="10" style="width:70px">
+<button id="campaign">Send reminders</button><button id="reset">Reset</button><span id="result"></span></div>
+<div class="people" id="people"></div>
+<div id="status"></div>
+<div id="chat"></div>
+<form class="bar" id="form"><input id="text" placeholder="Reply as the customer…" autocomplete="off"><button>Send</button></form>
+<script>
+let phone = '5215500000001';
+const $ = id => document.getElementById(id);
+const post = (u, b = {}) => fetch(u, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(b)}).then(r => r.json());
+const el = (tag, text, cls) => Object.assign(document.createElement(tag), {textContent:text, className:cls || ''});
+async function draw() {
+  const s = await (await fetch('/state')).json();
+  $('people').replaceChildren(...s.contacts.map(c => {
+    const b = el('button', c.name, c.phone === phone ? 'on' : '');
+    b.onclick = () => { phone = c.phone; draw(); };
+    return b;
+  }));
+  const c = s.contacts.find(c => c.phone === phone);
+  $('status').textContent = `Opted out: ${c.optedOut ? 'yes' : 'no'} · With human: ${c.handedOff ? 'yes' : 'no'} · Promise to pay: ${c.promise ? 'yes' : 'no'}`;
+  $('chat').replaceChildren(...s.log.filter(m => m.phone === phone).map(m => {
+    const d = el('div', m.text, 'm ' + m.direction);
+    if (m.intent) d.append(el('small', `intent: ${m.intent} (${m.source})`));
+    return d;
+  }));
+  $('chat').scrollTop = 1e9;
+}
+$('campaign').onclick = async () => {
+  const r = await post('/sim/campaign', {hour:Number($('hour').value)});
+  $('result').textContent = r.map(x => `${x.name}: ${x.ok ? 'sent' : 'blocked, ' + x.reason}`).join(' | ');
+  draw();
+};
+$('reset').onclick = async () => { await post('/sim/reset'); $('result').textContent = ''; draw(); };
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('text').value.trim(); if (!text) return;
+  $('text').value = ''; await post('/sim/message', {phone, text}); draw();
+};
+draw();
+</script></html>

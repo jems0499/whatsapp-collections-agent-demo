@@ -1,0 +1,8 @@
+{
+  "name": "whatsapp-collections-agent-demo",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": { "start": "node server.js", "test": "node --test" },
+  "dependencies": { "@mastra/core": "1.89.0", "zod": "4.6.7" }
+}
